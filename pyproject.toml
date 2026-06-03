@@ -1,0 +1,31 @@
+[project]
+name = "friday-tony-stark-demo"
+version = "0.1.0"
+description = "Friday — A Tony Stark-inspired MCP server"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp",
+    "httpx",
+    "livekit-agents[openai,sarvam,silero]>=1.5.1",
+    "livekit-plugins-google>=1.5.1",
+    "livekit-plugins-noise-cancellation>=0.2",
+    "psutil",
+    "python-dotenv",
+    "pycaw; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio"]
+
+[project.scripts]
+friday = "server:main"
+friday_voice = "agent_friday:dev" # Points to the wrapper
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# Ship the app modules AND the friday package (server.py imports friday.*).
+packages = ["friday", "server.py", "agent_friday.py"]

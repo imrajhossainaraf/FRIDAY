@@ -1,0 +1,361 @@
+:root {
+  --bg: #05080f;
+  --accent: #38bdf8;
+  --accent-soft: #0ea5e9;
+  --text: #cfe8ff;
+  --text-dim: #5f7a93;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* Subtle animated tech grid + vignette behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, 0.10), transparent 60%),
+    linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px) 0 0 / 100% 38px,
+    linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px) 0 0 / 38px 100%;
+  pointer-events: none;
+}
+
+.stage {
+  position: relative;
+  height: 100dvh;
+  width: 100vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2rem;
+  z-index: 1;
+}
+
+.brand {
+  position: absolute;
+  top: 2rem;
+  letter-spacing: 0.7em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-indent: 0.7em;
+}
+
+/* ----------------------------------------------------------------------- */
+/* Orb                                                                     */
+/* ----------------------------------------------------------------------- */
+
+.orb {
+  --energy: 0;
+  --size: clamp(220px, 42vmin, 420px);
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+/* Diffuse outer glow that brightens with energy. */
+.orb__glow {
+  position: absolute;
+  inset: -34%;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor, transparent 62%);
+  opacity: calc(0.16 + var(--energy) * 0.55);
+  filter: blur(34px);
+  transform: scale(calc(1 + var(--energy) * 0.45));
+  transition: opacity 0.12s linear;
+}
+
+/* Slow rotating halo for a "powered-on" shimmer. */
+.orb__halo {
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent,
+    color-mix(in srgb, currentColor 55%, transparent),
+    transparent 55%
+  );
+  opacity: calc(0.18 + var(--energy) * 0.4);
+  filter: blur(8px);
+  animation: orb-spin 14s linear infinite;
+}
+
+/* The liquid sphere itself: morphing blob that swells with energy. */
+.orb__core {
+  position: relative;
+  width: 74%;
+  height: 74%;
+  border-radius: 46% 54% 52% 48% / 50% 46% 54% 50%;
+  background:
+    radial-gradient(circle at 34% 30%, color-mix(in srgb, currentColor 75%, white), transparent 55%),
+    radial-gradient(circle at 68% 72%, var(--accent-soft), transparent 60%),
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, currentColor 60%, #061a2c), #04101d 72%);
+  box-shadow:
+    inset 0 0 60px color-mix(in srgb, currentColor 45%, transparent),
+    0 0 calc(40px + var(--energy) * 90px) color-mix(in srgb, currentColor 60%, transparent);
+  transform: scale(calc(1 + var(--energy) * 0.42));
+  transition: transform 0.08s ease-out;
+  animation: orb-morph 8s ease-in-out infinite, orb-breathe 5s ease-in-out infinite;
+}
+
+/* Glassy highlight. */
+.orb__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 38% 26%, rgba(255, 255, 255, 0.55), transparent 38%);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+}
+
+/* Thin reactive ring that expands outward with energy. */
+.orb__ring {
+  position: absolute;
+  inset: -2%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  opacity: calc(0.12 + var(--energy) * 0.5);
+  transform: scale(calc(1.02 + var(--energy) * 0.3));
+  transition: transform 0.1s ease-out;
+}
+
+/* State colours ------------------------------------------------------- */
+.orb[data-state="listening"] { color: #38bdf8; }       /* cyan — hearing you */
+.orb[data-state="thinking"]  { color: #a78bfa; }       /* violet — working */
+.orb[data-state="speaking"]  { color: #22d3ee; }       /* bright aqua — talking */
+.orb[data-state="connecting"],
+.orb[data-state="initializing"] { color: #64748b; }    /* grey — booting */
+.orb[data-state="disconnected"] { color: #334155; }    /* dim — offline */
+
+.orb[data-state="thinking"] .orb__halo { animation-duration: 4s; }
+
+@keyframes orb-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orb-morph {
+  0%, 100% { border-radius: 46% 54% 52% 48% / 50% 46% 54% 50%; }
+  33%      { border-radius: 58% 42% 45% 55% / 44% 58% 42% 56%; }
+  66%      { border-radius: 44% 56% 58% 42% / 56% 44% 56% 44%; }
+}
+
+@keyframes orb-breathe {
+  0%, 100% { filter: brightness(0.96); }
+  50%      { filter: brightness(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb__halo, .orb__core { animation: none; }
+}
+
+/* ----------------------------------------------------------------------- */
+/* Status + controls                                                       */
+/* ----------------------------------------------------------------------- */
+
+.status {
+  min-height: 1.4rem;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+.status strong { color: var(--accent); font-weight: 600; }
+
+.btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+  padding: 0.85rem 2.4rem;
+  border-radius: 999px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.btn:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 35%, transparent);
+  transform: translateY(-1px);
+}
+.btn:active { transform: translateY(0); }
+.btn--ghost {
+  border-color: color-mix(in srgb, var(--text-dim) 60%, transparent);
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.hint {
+  position: absolute;
+  bottom: 1.6rem;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+}
+
+.error {
+  color: #f87171;
+  font-size: 0.85rem;
+  max-width: 30rem;
+  text-align: center;
+}
+
+/* ----------------------------------------------------------------------- */
+/* HUD layout (orb + side data panel + captions)                           */
+/* ----------------------------------------------------------------------- */
+
+.hud {
+  position: relative;
+  height: 100dvh;
+  width: 100vw;
+}
+
+.hud__main {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+}
+
+/* When a panel is showing, nudge the orb left to make room (wide screens). */
+.hud:has(.hud__panel) .hud__main {
+  justify-content: center;
+}
+@media (min-width: 960px) {
+  .hud:has(.hud__panel) .hud__main {
+    transform: translateX(-22vw);
+    transition: transform 0.4s ease;
+  }
+}
+
+.hud__panel {
+  position: absolute;
+  top: 50%;
+  right: 3vw;
+  transform: translateY(-50%);
+  width: min(44vw, 560px);
+  z-index: 3;
+}
+
+@media (max-width: 959px) {
+  .hud__panel {
+    right: 50%;
+    top: auto;
+    bottom: 6rem;
+    transform: translateX(50%);
+    width: 92vw;
+  }
+}
+
+/* Panel chrome */
+.panel {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(8, 18, 30, 0.92), rgba(4, 10, 18, 0.92));
+  box-shadow: 0 0 60px rgba(56, 189, 248, 0.12), inset 0 0 0 1px rgba(56, 189, 248, 0.06);
+  backdrop-filter: blur(8px);
+  padding: 1.1rem 1.2rem 1.3rem;
+  animation: panel-in 0.35s ease;
+}
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.panel__title {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  color: var(--accent);
+  margin-bottom: 0.7rem;
+}
+.panel__close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.7rem;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.panel__close:hover { color: var(--text); }
+
+.panel__delta {
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+.is-up { color: #22d3ee; }
+.is-down { color: #f87171; }
+
+.chart-svg { width: 100%; height: 180px; display: block; }
+.chart-empty { color: var(--text-dim); font-size: 0.85rem; padding: 2rem 0; text-align: center; }
+
+.movers { margin-top: 0.8rem; display: grid; gap: 0.3rem; }
+.mover { display: flex; justify-content: space-between; font-size: 0.85rem; }
+.mover__name { color: var(--text); }
+.mover__pct { font-variant-numeric: tabular-nums; }
+
+.weather__temp { font-size: 2.6rem; font-weight: 600; color: var(--accent); }
+.weather__desc { text-transform: capitalize; color: var(--text); margin-top: -0.2rem; }
+.weather__meta { color: var(--text-dim); font-size: 0.82rem; margin-top: 0.5rem; }
+
+.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; max-height: 50vh; overflow-y: auto; }
+.news__item { display: flex; flex-direction: column; gap: 0.15rem; }
+.news__source { color: var(--accent); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.news__title { color: var(--text); text-decoration: none; font-size: 0.9rem; line-height: 1.3; }
+.news__title:hover { text-decoration: underline; }
+
+.hud-image { width: 100%; border-radius: 10px; max-height: 52vh; object-fit: contain; background: #02060c; }
+.hud-map { width: 100%; height: 320px; border: 0; border-radius: 10px; }
+
+.panel__text { color: var(--text); font-size: 0.92rem; line-height: 1.5; white-space: pre-wrap; }
+
+/* Captions */
+.captions {
+  position: absolute;
+  left: 50%;
+  bottom: 2.2rem;
+  transform: translateX(-50%);
+  max-width: min(80vw, 900px);
+  text-align: center;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--text);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+  z-index: 2;
+}
+.captions__who {
+  display: inline-block;
+  margin-right: 0.6rem;
+  color: var(--accent);
+  font-size: 0.66rem;
+  letter-spacing: 0.25em;
+  vertical-align: middle;
+}
