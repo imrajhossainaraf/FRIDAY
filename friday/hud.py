@@ -66,20 +66,87 @@ async def markets_event() -> dict:
     }
 
 
-async def stock_event(symbol: str) -> dict:
-    """Intraday chart for a single ticker."""
-    series = await market.fetch_series(symbol, rng="1d", interval="5m")
+# Map a friendly timeframe to Yahoo (range, interval).
+_TIMEFRAMES = {
+    "1d": ("1d", "5m"), "5d": ("5d", "15m"), "1mo": ("1mo", "1d"),
+    "1m": ("1mo", "1d"), "6mo": ("6mo", "1d"), "1y": ("1y", "1wk"), "5y": ("5y", "1mo"),
+}
+
+
+async def stock_event(symbol: str, timeframe: str = "1d") -> dict:
+    """Price chart for a single ticker over a timeframe (1d/5d/1mo/6mo/1y/5y)."""
+    rng, interval = _TIMEFRAMES.get(timeframe.lower(), ("1d", "5m"))
+    series = await market.fetch_series(symbol, rng=rng, interval=interval)
     q = series["quote"]
+    # For multi-day ranges, base the % move on the series itself.
+    pts = series["points"]
+    change_pct = q.get("change_pct")
+    if timeframe.lower() not in ("1d",) and len(pts) >= 2 and pts[0]["v"]:
+        change_pct = (pts[-1]["v"] - pts[0]["v"]) / pts[0]["v"] * 100
     return {
         "type": "chart",
-        "title": f"{series['name']} ({series['symbol']})",
+        "title": f"{series['name']} ({series['symbol']}) · {timeframe}",
         "symbol": series["symbol"],
         "price": q.get("price"),
         "currency": q.get("currency", "USD"),
-        "change_pct": q.get("change_pct"),
+        "change_pct": change_pct,
+        "points": downsample(pts),
+        "movers": [],
+    }
+
+
+async def crypto_event(coin: str, days: int = 1) -> dict:
+    """Price chart for a cryptocurrency."""
+    series = await market.fetch_crypto_series(coin, days=days)
+    return {
+        "type": "chart",
+        "title": f"{series['coin'].title()} · {days}d",
+        "symbol": series["coin"].upper(),
+        "price": series.get("price"),
+        "currency": "USD",
+        "change_pct": series.get("change_pct"),
         "points": downsample(series["points"]),
         "movers": [],
     }
+
+
+async def wiki_event(query: str) -> dict:
+    """A Wikipedia card: title, summary, image."""
+    from friday.tools.knowledge import wiki_summary
+    info = await wiki_summary(query)
+    if info.get("error"):
+        return text_event("Wikipedia", info["error"])
+    return {
+        "type": "wiki",
+        "title": info["title"],
+        "summary": info.get("extract", ""),
+        "image": info.get("image"),
+        "url": info.get("url"),
+    }
+
+
+async def system_stats_event() -> dict:
+    """A stats panel with CPU / memory / disk / battery gauges."""
+    import psutil
+    cpu = psutil.cpu_percent(interval=0.3)
+    mem = psutil.virtual_memory()
+    disk = psutil.disk_usage(__import__("os").path.abspath(__import__("os").sep))
+    items = [
+        {"name": "CPU", "pct": round(cpu, 1), "label": f"{cpu:.0f}%"},
+        {"name": "Memory", "pct": round(mem.percent, 1), "label": f"{mem.percent:.0f}%"},
+        {"name": "Disk", "pct": round(disk.percent, 1), "label": f"{disk.percent:.0f}%"},
+    ]
+    try:
+        bat = psutil.sensors_battery()
+        if bat is not None:
+            items.append({
+                "name": "Battery",
+                "pct": round(bat.percent, 1),
+                "label": f"{bat.percent:.0f}%{' ⚡' if bat.power_plugged else ''}",
+            })
+    except Exception:
+        pass
+    return {"type": "stats", "title": "System Status", "items": items}
 
 
 async def weather_event(location: str) -> dict:

@@ -80,6 +80,40 @@ export function HudPanel({ event }: { event: HudEvent }) {
           />
         )}
 
+        {event.type === "wiki" && (
+          <div className="wiki">
+            {event.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="wiki__img" src={event.image} alt={event.title} referrerPolicy="no-referrer" />
+            )}
+            <p className="wiki__summary">{event.summary}</p>
+            {event.url && (
+              <a className="wiki__link" href={event.url} target="_blank" rel="noreferrer">
+                Read more →
+              </a>
+            )}
+          </div>
+        )}
+
+        {event.type === "stats" && (
+          <div className="stats">
+            {event.items.map((s) => (
+              <div className="stat" key={s.name}>
+                <div className="stat__head">
+                  <span>{s.name}</span>
+                  <span>{s.label}</span>
+                </div>
+                <div className="stat__bar">
+                  <div
+                    className={`stat__fill ${s.pct >= 85 ? "is-down" : ""}`}
+                    style={{ width: `${Math.min(100, Math.max(0, s.pct))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {event.type === "text" && <div className="panel__text">{event.body}</div>}
       </div>
     </div>

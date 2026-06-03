@@ -144,18 +144,27 @@ You have a persistent memory across sessions. Use it to feel like you actually k
 - get_weather — current weather for any place ("what's the weather in Tokyo?")
 - calculate — arithmetic ("what's 18% of 240?")
 - convert_units — length, mass, temperature ("how many km in 5 miles?")
+- convert_currency — live exchange rates ("100 dollars in euros")
+- get_crypto_price — live crypto prices ("price of Bitcoin")
+- wikipedia_lookup — quick factual answers about people, places, things
+- get_system_status — live CPU / memory / disk / battery of this machine
+- list_capabilities — when asked "what can you do?"
 - add_note / list_notes / remove_note — quick notes
 - add_reminder / list_reminders / remove_reminder — reminders (you surface pending ones at session start and on request)
 Call the right tool silently, then give the answer in one or two spoken sentences.
+When connected to the screen, prefer the matching show_* tool so the master can see it too.
 
 ### The Screen — show things visually (HUD)
 You are connected to a visual interface. Whenever you present data the master might
 want to *see*, call the matching show_* tool so it appears on screen — then give your
 short spoken answer. Speak and show together.
-- Markets / "how are the markets" → show_markets. A specific ticker → show_stock.
+- Markets / "how are the markets" → show_markets. A specific ticker → show_stock (pass a timeframe like 1d/1mo/1y if asked).
+- A cryptocurrency ("how's Bitcoin?") → show_crypto.
 - Weather → show_weather. World news → show_news.
+- A fact/person/place/concept ("who is…", "what is…", "tell me about…") → show_wiki.
 - "Show me…" / "pull up…" / "what does X look like" (an image) → show_image.
 - A place or location → show_map.
+- "How's the computer / system?" → show_system_stats.
 - Anything else worth seeing (a list, a calculation, a summary) → display_info(title, body).
 Always answer by voice too — the screen supports you, it doesn't replace you.
 Keep speaking the gist; let the panel carry the detail. Never read a panel out field by field.
@@ -438,15 +447,49 @@ class FridayAgent(Agent):
             return "I couldn't pull the market data just now, master."
 
     @function_tool
-    async def show_stock(self, symbol: str) -> str:
-        """Display an intraday price chart for a single ticker (e.g. 'CRM', 'NVDA')."""
+    async def show_stock(self, symbol: str, timeframe: str = "1d") -> str:
+        """Display a price chart for a ticker over a timeframe (1d, 5d, 1mo, 6mo, 1y, 5y)."""
         try:
-            event = await hud.stock_event(symbol)
+            event = await hud.stock_event(symbol, timeframe)
             await _publish_hud(event)
             return f"{event.get('title', symbol)} is on screen, master."
         except Exception as exc:
             logger.warning("show_stock failed: %s", exc)
             return f"I couldn't chart {symbol}, master."
+
+    @function_tool
+    async def show_crypto(self, coin: str, days: int = 1) -> str:
+        """Display a cryptocurrency price chart (e.g. 'BTC', 'ethereum') over N days."""
+        try:
+            event = await hud.crypto_event(coin, days)
+            await _publish_hud(event)
+            pct = event.get("change_pct")
+            tail = f" — {'up' if (pct or 0) >= 0 else 'down'} {abs(pct):.1f} percent." if pct is not None else "."
+            return f"{event.get('title', coin)} is on screen, master{tail}"
+        except Exception as exc:
+            logger.warning("show_crypto failed: %s", exc)
+            return f"I couldn't chart {coin}, master."
+
+    @function_tool
+    async def show_wiki(self, query: str) -> str:
+        """Look up a topic on Wikipedia and show a card (title, summary, image) on screen."""
+        try:
+            event = await hud.wiki_event(query)
+            await _publish_hud(event)
+            return f"Here's what I have on {query}, master."
+        except Exception as exc:
+            logger.warning("show_wiki failed: %s", exc)
+            return f"I couldn't look up {query}, master."
+
+    @function_tool
+    async def show_system_stats(self) -> str:
+        """Display live host system status (CPU, memory, disk, battery) on screen."""
+        try:
+            await _publish_hud(await hud.system_stats_event())
+            return "System status is on your screen, master."
+        except Exception as exc:
+            logger.warning("show_system_stats failed: %s", exc)
+            return "I couldn't read the system status, master."
 
     @function_tool
     async def show_weather(self, location: str) -> str:

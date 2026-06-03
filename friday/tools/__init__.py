@@ -3,7 +3,7 @@ Tool registry — imports and registers all tool modules with the MCP server.
 Add new tool modules here as you build them.
 """
 
-from friday.tools import web, system, utils, control, memory, skills, market
+from friday.tools import web, system, utils, control, memory, skills, market, knowledge
 
 
 def register_all_tools(mcp):
@@ -15,3 +15,4 @@ def register_all_tools(mcp):
     memory.register(mcp)
     skills.register(mcp)
     market.register(mcp)
+    knowledge.register(mcp)

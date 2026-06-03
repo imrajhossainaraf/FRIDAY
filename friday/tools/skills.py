@@ -156,6 +156,26 @@ def register(mcp):
         except Exception:
             return f"I couldn't convert that, master."
 
+    # ---- Currency conversion (live ECB rates) ----------------------------
+    @mcp.tool()
+    async def convert_currency(amount: float, from_currency: str, to_currency: str) -> str:
+        """Convert money between currencies at today's rate, e.g. 100 USD to EUR."""
+        frm, to = from_currency.strip().upper(), to_currency.strip().upper()
+        try:
+            amount = float(amount)
+            async with httpx.AsyncClient(timeout=10, follow_redirects=True) as client:
+                r = await client.get(
+                    "https://api.frankfurter.app/latest",
+                    params={"amount": amount, "from": frm, "to": to},
+                )
+                r.raise_for_status()
+                rates = r.json().get("rates", {})
+            if to not in rates:
+                return f"I can't convert {frm} to {to}, master — check the currency codes."
+            return f"{amount:,.2f} {frm} = {rates[to]:,.2f} {to} (today's rate)."
+        except Exception:
+            return f"I couldn't get the exchange rate, master."
+
     # ---- Notes -----------------------------------------------------------
     @mcp.tool()
     def add_note(text: str) -> str:

@@ -11,11 +11,42 @@ degrade with a clear message.
 import os
 import platform
 import re
+import shutil
 import subprocess
 import webbrowser
 from pathlib import Path
 
 _IS_WINDOWS = platform.system() == "Windows"
+
+# Always-available Windows built-ins (not always on PATH as bare names).
+_WINDOWS_BUILTINS = {"calc", "mspaint", "explorer", "taskmgr", "notepad", "wt", "control"}
+
+
+def _app_exists(target: str) -> bool:
+    """Best-effort check that an app target is actually launchable on this host."""
+    if os.path.isabs(target) and Path(target).exists():
+        return True
+    if shutil.which(target):  # covers PATH + Windows App Execution Aliases
+        return True
+    if _IS_WINDOWS:
+        if target.lower() in _WINDOWS_BUILTINS or f"{target.lower()}.exe" in {b + ".exe" for b in _WINDOWS_BUILTINS}:
+            return True
+        # App Paths registry (where Chrome, Spotify-desktop, etc. register).
+        try:
+            import winreg
+
+            name = target if target.lower().endswith(".exe") else f"{target}.exe"
+            for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                try:
+                    with winreg.OpenKey(
+                        hive, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{name}"
+                    ):
+                        return True
+                except OSError:
+                    continue
+        except Exception:
+            pass
+    return False
 
 # Allow letters, digits, spaces and common path chars; block shell metachars
 # like & | ; > < ` $ so a launch request can't smuggle a command.
@@ -46,6 +77,8 @@ def register(mcp):
         if not name or not _APP_NAME_RE.match(name):
             return "That application name has invalid characters, master. I won't run it."
         target = _APP_ALIASES.get(name.lower(), name)
+        if not _app_exists(target):
+            return f"I couldn't find {name} on this machine, master."
         try:
             if _IS_WINDOWS:
                 # 'start' resolves App Paths + PATH; target stays a single arg.

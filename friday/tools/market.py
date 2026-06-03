@@ -89,7 +89,70 @@ async def fetch_series(symbol: str, rng: str = "1d", interval: str = "5m") -> di
     }
 
 
+# --------------------------------------------------------------------------
+# Crypto (CoinGecko — keyless)
+# --------------------------------------------------------------------------
+
+_COIN_IDS = {
+    "btc": "bitcoin", "bitcoin": "bitcoin",
+    "eth": "ethereum", "ethereum": "ethereum",
+    "sol": "solana", "solana": "solana",
+    "xrp": "ripple", "ripple": "ripple",
+    "doge": "dogecoin", "dogecoin": "dogecoin",
+    "ada": "cardano", "cardano": "cardano",
+    "bnb": "binancecoin",
+}
+
+
+def _coin_id(name: str) -> str:
+    return _COIN_IDS.get(name.strip().lower(), name.strip().lower())
+
+
+async def fetch_crypto(name: str) -> dict:
+    """Current price + 24h change for a coin."""
+    coin = _coin_id(name)
+    async with httpx.AsyncClient(timeout=10, headers=_HEADERS, follow_redirects=True) as client:
+        r = await client.get(
+            "https://api.coingecko.com/api/v3/simple/price",
+            params={"ids": coin, "vs_currencies": "usd", "include_24hr_change": "true"},
+        )
+        r.raise_for_status()
+        data = r.json().get(coin, {})
+    return {
+        "coin": coin,
+        "price": data.get("usd"),
+        "change_pct": data.get("usd_24h_change"),
+    }
+
+
+async def fetch_crypto_series(name: str, days: int = 1) -> dict:
+    """Price series for charting (CoinGecko market_chart)."""
+    coin = _coin_id(name)
+    async with httpx.AsyncClient(timeout=10, headers=_HEADERS, follow_redirects=True) as client:
+        r = await client.get(
+            f"https://api.coingecko.com/api/v3/coins/{coin}/market_chart",
+            params={"vs_currency": "usd", "days": days},
+        )
+        r.raise_for_status()
+        prices = r.json().get("prices", [])
+    points = [{"t": int(ts // 1000), "v": round(float(p), 6)} for ts, p in prices]
+    change = None
+    if len(points) >= 2 and points[0]["v"]:
+        change = (points[-1]["v"] - points[0]["v"]) / points[0]["v"] * 100
+    return {"coin": coin, "points": points, "price": points[-1]["v"] if points else None, "change_pct": change}
+
+
 def register(mcp):
+
+    @mcp.tool()
+    async def get_crypto_price(coin: str) -> str:
+        """Get the current USD price and 24h change for a cryptocurrency (e.g. 'BTC', 'ethereum')."""
+        c = await fetch_crypto(coin)
+        if c["price"] is None:
+            return f"I couldn't find a coin called '{coin}', master."
+        pct = c["change_pct"]
+        move = f"{'up' if (pct or 0) >= 0 else 'down'} {abs(pct):.2f}% (24h)" if pct is not None else ""
+        return f"{c['coin'].title()}: ${c['price']:,.2f} {move}".strip()
 
     @mcp.tool()
     async def get_stock_quote(symbol: str) -> str:
